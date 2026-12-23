@@ -35,22 +35,25 @@
 
 #include <cstdlib>
 
-ScreenMain::ScreenMain()
+ScreenMain::ScreenMain() : network(this)
 {
 	gScreenChooseInfo = new ScreenChooseInfo(METHOD_CALLBACK(ScreenMain, clickButtonChooseEditor));
 
 	float y = 6.0f;
 	bRaceTheClock = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonRaceTheClock), "Race the Clock", KEY_ENTER);
-	addItem(&bRaceTheClock); y -= 1.5f;
+	addItem(&bRaceTheClock); y -= 1.25f;
+
+	bNetwork = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonNetwork), "Network Game", 's');
+	addItem(&bNetwork); y -= 1.25f;
 
 	bCGMEditor = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonCGMEditor), "Editor", 'e');
-	addItem(&bCGMEditor); y -= 1.5f;
+	addItem(&bCGMEditor); y -= 1.25f;
 
 	bHelp = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonHelp), "Help", 'h');
-	addItem(&bHelp); y -= 1.5f;
+	addItem(&bHelp); y -= 1.25f;
 
 	bQuit = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonQuit), "Quit", 'q');
-	addItem(&bQuit); y -= 1.5f;
+	addItem(&bQuit); y -= 1.25f;
 }
 
 ScreenMain::~ScreenMain()
@@ -62,6 +65,11 @@ void ScreenMain::clickButtonRaceTheClock()
 {
 	mChoose = new Choose(gScreenChooseGame);
 	Main::setState(mChoose, true);
+}
+
+void ScreenMain::clickButtonNetwork()
+{
+	Main::setState(&network, false);
 }
 
 void ScreenMain::clickButtonCGMEditor()

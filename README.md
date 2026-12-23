@@ -19,23 +19,45 @@ fi
 
 ## Build
 
-Build is tested on Linux and MacOS X. But should work on Windows, too, with [Cygwin](https://www.cygwin.com/) or [MinGW](http://www.mingw.org/).
+Run `make` from the project root. The game requires a C++ compiler, Perl,
+OpenGL, GLUT, GLEW and a Rust toolchain supporting edition 2024. Make runs
+Cargo and links the Rust static library into the game. The level converter
+remains a standalone C++ program.
 
-#### Ubuntu 14.04 to 16.04
+Use `make run` to build and start the game in an 800 × 600 window.
+Running the executable directly starts it full screen unless you pass
+`--windowed`.
 
+#### macOS
+
+Install the Xcode command line tools, Rust and Homebrew, then run
+`brew install glew`. In RustRover open the project root and select
+**CG Madness (macOS)** in the run configurations. This runs `make -j4 run`.
+
+#### Windows
+
+Use the MSYS2 UCRT64 shell with the UCRT64 builds of GCC, FreeGLUT, GLEW
+and Rust. Install the matching `rust-src` package for RustRover code insight.
+
+```bash
+pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,freeglut,glew,rust,rust-src}
+make run
 ```
-sudo apt-get install build-essential freeglut3-dev libglew-dev libglu1-mesa-dev
-make
-```
 
-#### MacOS X
+#### Linux
 
-install [Homebrew](http://brew.sh/)
+Install the development packages for GLUT, GLU and GLEW in addition to
+the build tools, then run `make`.
 
-```
-brew install gcc glew
-make
-```
+## Network Game
+
+Select **Network Game → server** on one computer and **Network Game → client**
+on another in the same LAN. Press Esc to leave a lobby and release its socket.
+C++ calls Rust once per frame through [network.h](screen/network/network.h).
+Rust handles discovery and timeouts. The server counts distinct client
+addresses that replied within the last five seconds, excluding the host.
+This tests LAN presence only. Joining a game and synchronizing players are
+still separate steps.
 
 ## Rust LAN beacon example
 
@@ -48,11 +70,6 @@ The server broadcasts `CGMADNESS/1` once a second. Stop it with Ctrl+C.
 The client should report the server missing after five seconds and detect
 it again when it restarts. A firewall may block incoming broadcasts.
 
-The example simulates a game loop. Later the C++ menu can own one Rust
-instance per screen through an opaque handle. Call `update()` or `poll()`
-once per frame and release the handle when leaving the screen. The client
-returns the last visible address even between packets. A beacon only
-announces a server. Joining a game is a separate step.
-
-Run `cargo test` for a loopback test on one machine. The C++ game still
-builds independently with `make`.
+The example uses the same Rust logic as the game. Each client replies to
+the sender with `CGMADNESS/1 CLIENT`. The server prints the active count
+when sending a beacon. Run `cargo test` for local loopback tests.

@@ -28,6 +28,8 @@ LDFLAGS :=
 LIBS_OPENGL :=
 
 PERL := perl
+RUST_LIB := target/debug/libcgmadness.a
+RUST_SRC := Cargo.toml Cargo.lock $(wildcard src/*.rs)
 
 MACHINE := $(shell $(CC) -dumpmachine)
 BUILD := build/$(MACHINE)
@@ -45,12 +47,14 @@ GLUT_H := <GL/freeglut.h>
 # Native Windows builds with MinGW-w64 (MSYS2 UCRT64)
 ifneq ($(findstring mingw32,$(MACHINE)),)
 	CFLAGS += -DWIN32
+	RUST_SYSTEM_LIBS := -lws2_32 -luserenv -lbcrypt -lntdll -ldbghelp -lsynchronization -ladvapi32
 	CXXFLAGS += -std=gnu++14 -DGLUT_DISABLE_ATEXIT_HACK
 	LIBS_OPENGL += -lfreeglut -lglu32 -lopengl32 -lglew32
 	EXECSUFFIX := .exe
 endif
 ifneq ($(findstring linux-gnu,$(MACHINE)),)
 	CXXFLAGS += -ansi
+	RUST_SYSTEM_LIBS := -ldl -lpthread -lm
 	LIBS_OPENGL += -lglut -lGLU -lGL -lGLEW
 	EXECSUFFIX :=
 endif
@@ -90,6 +94,17 @@ CLEAN   :=  $(BUILD) $(EXEC)
 .PHONY: all
 all: $(EXEC)
 
+# Only the game uses Rust. Keep the static archive after the C++ objects.
+$(PROJECT)$(EXECSUFFIX): $(RUST_LIB)
+$(PROJECT)$(EXECSUFFIX): EXTRA_LIBS = $(RUST_SYSTEM_LIBS)
+
+$(RUST_LIB): $(RUST_SRC)
+	@cargo build --lib --locked --target-dir target
+
+.PHONY: run
+run: $(PROJECT)$(EXECSUFFIX)
+	@./$(PROJECT)$(EXECSUFFIX) --windowed
+
 .PHONY: release
 release: src tar mingw-zip
 
@@ -109,7 +124,7 @@ debug:
 
 %$(EXECSUFFIX): $(BUILD)/%.o
 	@echo "  LINK $@"
-	@$(LD) $(LDFLAGS) $^ $(foreach find, $(FIND_LIBS), $(call $(find),$^)) -o $@
+	@$(LD) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(EXTRA_LIBS) $(foreach find, $(FIND_LIBS), $(call $(find),$^)) -o $@
 
 $(BUILD)/%.o: %.c | $$(@D)/.
 	@echo "  CC $@"
@@ -131,7 +146,7 @@ CLEAN += $(TAR) $(SRC_TAR) $(ZIP)
 .PHONY: src
 src: $(SRC_TAR)
 
-$(SRC_TAR): Makefile $(SRC) $(DATA) $(DEV) $(DOC_DEV)
+$(SRC_TAR): Makefile $(RUST_SRC) $(SRC) $(DATA) $(DEV) $(DOC_DEV)
 	@echo "  TAR $@"
 	@tar -C .. -cjf $@ $(^:%=$(PWD)/%)
 

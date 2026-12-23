@@ -9,7 +9,7 @@ fn server() -> io::Result<()> {
     println!("Server auf UDP-Port {PORT}");
     loop {
         if server.update()? {
-            println!("Beacon gesendet");
+            println!("Beacon gesendet. Clients: {}", server.client_count());
         }
         thread::sleep(FRAME);
     }

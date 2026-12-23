@@ -37,10 +37,12 @@
 #include GLUT_H
 
 #include <cstdio>
+#include <cstring>
 
 void usage()
 {
 	printf("usage: cgmadness [options...]\n");
+	printf("  --windowed       start in a window\n");
 	usageFeatures();
 }
 
@@ -54,6 +56,13 @@ int main(int argc, char* argv[])
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH);
 
+	bool windowed = false;
+	for (int i = 1; i < argc; ++i)
+		if (std::strcmp(argv[i], "--windowed") == 0)
+			windowed = true;
+
+	if (windowed)
+		glutInitWindowSize(800, 600);
 
 	if (!glutCreateWindow("CG Madness"))
 	{
@@ -61,8 +70,11 @@ int main(int argc, char* argv[])
 		return 1;
 	}
 
-	glutFullScreen();
-	glutSetCursor(GLUT_CURSOR_NONE);
+	if (!windowed)
+	{
+		glutFullScreen();
+		glutSetCursor(GLUT_CURSOR_NONE);
+	}
 
 	initFeatures(argc, argv);
 
