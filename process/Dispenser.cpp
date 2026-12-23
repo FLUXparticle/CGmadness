@@ -106,7 +106,7 @@ void Dispenser::enqueueTask(Process* process, StackAction action)
 
 void Dispenser::changeProcess(Process* process, StackAction action)
 {
-	Process* previous = mProcessStack.back();
+	Process* previous = mProcessStack.empty() ? NULL : mProcessStack.back();
 	switch (action)
 	{
 	case PUSH:

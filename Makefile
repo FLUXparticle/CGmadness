@@ -42,13 +42,11 @@ GL_H := <GL/glew.h>
 GLU_H := <GL/glew.h>
 GLUT_H := <GL/freeglut.h>
 
-# Check if compiling with Linux or Cygwin/MinGW
-ifneq ($(findstring mingw32,$(MACHINE))$(findstring cygwin,$(MACHINE)),)
-	CFLAGS += -mno-cygwin
+# Native Windows builds with MinGW-w64 (MSYS2 UCRT64)
+ifneq ($(findstring mingw32,$(MACHINE)),)
 	CFLAGS += -DWIN32
-	CXXFLAGS += -DGLUT_DISABLE_ATEXIT_HACK
-	LDFLAGS += -mno-cygwin
-	LIBS_OPENGL += -lglut32 -lglu32 -lopengl32 -lglew32
+	CXXFLAGS += -std=gnu++14 -DGLUT_DISABLE_ATEXIT_HACK
+	LIBS_OPENGL += -lfreeglut -lglu32 -lopengl32 -lglew32
 	EXECSUFFIX := .exe
 endif
 ifneq ($(findstring linux-gnu,$(MACHINE)),)
@@ -58,7 +56,9 @@ ifneq ($(findstring linux-gnu,$(MACHINE)),)
 endif
 ifneq ($(findstring apple-darwin,$(MACHINE)),)
 	CFLAGS += -DDARWIN
-	CXXFLAGS += -I/opt/local/include
+	GLEW_PREFIX := $(shell brew --prefix glew 2>/dev/null || echo /opt/local)
+	CXXFLAGS += -I$(GLEW_PREFIX)/include
+	LDFLAGS += -L$(GLEW_PREFIX)/lib
 	LIBS_OPENGL += -framework OpenGL -framework GLUT -lGLEW
 	EXECSUFFIX :=
 	GL_H := <GL/glew.h>
