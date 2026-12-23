@@ -51,6 +51,10 @@ struct PlayerInfo
   PlayerState state;
   Color3 color;
   std::string name;
+  float time;
+  int trys;
+  float firstStartTime;
+  float lastStartTime;
 
 };
 

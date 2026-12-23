@@ -33,7 +33,7 @@ public:
 	void init(const Vector3& startPos, const Vector3& startSpeed,
 			const Vector3& endPos, const Vector3& endSpeed);
 	
-	bool update(float interval, Vector3& pos);
+	bool update(float interval, Vector3& pos, bool skip);
 
 	void drawDefault() const;
 	void drawShader() const;

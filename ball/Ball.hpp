@@ -41,6 +41,7 @@ public:
   virtual ~Ball();
 
   const Vector3& pos() const;
+  const Vector3& velocity() const { return mVelocity; }
   bool hasHitGoal() const;
   bool isInPieces() const;
 
@@ -79,6 +80,7 @@ protected:
   virtual void drawBall() const;
   virtual void drawExplosion() const;
 	void animateBall(float interval);
+	void advance(float interval, bool resetPressed);
 
   virtual void activateBallShader() const;
   virtual void deactivateBallShader() const;

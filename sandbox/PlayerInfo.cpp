@@ -45,7 +45,7 @@ const char* sgConnectionRefusedString[] =
 };
 
 PlayerInfo::PlayerInfo() :
-	state(STATE_LOBBY)
+	state(STATE_LOBBY), time(0), trys(0), firstStartTime(0), lastStartTime(0)
 {
   // empty
 }

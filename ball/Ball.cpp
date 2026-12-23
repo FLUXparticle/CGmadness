@@ -91,6 +91,8 @@ void Ball::reset()
 	mPos.z = getMaxZValue(&roofSquare) + 2.5f;
 
 	mVelocity = Vector3(0.0f, 0.0f, 0.0f);
+	mPushDirection = mVelocity;
+	mJump = false;
 	mAngularRate = Vector3(0.0f, 0.0f, 0.0f);
 
 	mIsBallInPieces = false;
@@ -109,11 +111,18 @@ void Ball::jump()
 
 void Ball::update(float interval)
 {
+	advance(interval, wasKeyPressed(KEY_ENTER));
+}
+
+void Ball::advance(float interval, bool resetPressed)
+{
 	if (!mIsBallInPieces)
 	{
 		animateBall(interval);
+		if (resetPressed && !mIsBallInPieces)
+			explodeBall();
 	}
-	else if (mExplosion.update(interval, mPos))
+	else if (mExplosion.update(interval, mPos, resetPressed))
 	{
 		reset();
 	}
@@ -260,12 +269,6 @@ void Ball::animateBall(float interval)
 
 	/* falling to infinity */
 	if (mPos.z < -1.0f)
-	{
-		explodeBall();
-	}
-
-	/* reset through user */
-	if (wasKeyPressed(KEY_ENTER))
 	{
 		explodeBall();
 	}

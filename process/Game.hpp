@@ -55,7 +55,7 @@ public:
   void draw() const;
 
   virtual void resetGame();
-  void leaveGame();
+  virtual void leaveGame();
 
 	void drawWaterReflection() const;
 	void drawBallReflection() const;

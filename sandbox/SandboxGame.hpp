@@ -15,6 +15,13 @@ public:
 	void start(Process* previous, bool push);
 	void stop();
 	void update(float interval);
+	void resume();
+	void draw() const;
+	void drawHUD(float width, float height);
+	void drawWaterReflection() const;
+	void drawBallReflection() const;
+	void leaveGame();
+	void endAllGames();
 
 	void setPlayerName(const std::string& name);
 	void chooseLevel();
@@ -39,12 +46,22 @@ public:
 private:
 	void startClient(bool host);
 	void closeClient();
+	void changeMyState(PlayerInfo::PlayerState state);
+	void gotoLobby();
+	void finishedGame();
+	void drawOtherBalls(bool names) const;
 	void sendStage(PlayerId sender);
 	void loadLevel(PlayerId sender, const std::string& name);
 	void resumeGame(PlayerId sender, uint32_t session);
+	void endGame(PlayerId sender);
+	void changeState(PlayerId sender, float time, uint32_t state);
+	void newTry(PlayerId sender, uint32_t session, float time);
+	void setPosition(PlayerId sender, uint32_t session, float time, const Vector3& pos, const Vector3& vel);
+	void explode(PlayerId sender);
 
 	SmartPointer<class Client> mClient;
 	SmartPointer<class SandboxProxy> mSandboxProxy;
+	SmartPointer<class ScreenSandboxEnd> gScreenEnd;
 	SmartPointer<class ScreenSandboxLobby> gScreenSandboxLobby;
 	SmartPointer<class ScreenChooseInfo> gScreenChooseInfo;
 	SmartPointer<class Choose> mChoose;
@@ -53,6 +70,8 @@ private:
 	std::string mPlayerName;
 	std::string mLevelText;
 	SandboxStatus mStatus;
+	PlayerId mMyID;
+	bool mInRound;
 	bool mMaster;
 	bool mChoosing;
 	bool mLevelReady;

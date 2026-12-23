@@ -10,12 +10,17 @@
 #include "LevelLoader.hpp"
 #include "utils/Callback.hpp"
 
-#include <sstream>
+#include "screen/sandbox/ScreenSandboxEnd.hpp"
+#include "text/text.hpp"
+#include "macros.hpp"
+#include GL_H
+#include <cstdio>
 
 SandboxGame::SandboxGame() :
-	mMaster(false), mChoosing(false), mLevelReady(false), mConnectionState(STATE_DISCONNECTED), mReason(0)
+	mMyID(0), mInRound(false), mMaster(false), mChoosing(false), mLevelReady(false), mConnectionState(STATE_DISCONNECTED), mReason(0)
 {
 	gScreenSandboxLobby = new ScreenSandboxLobby(this);
+	gScreenEnd = new ScreenSandboxEnd(this);
 	gScreenChooseInfo = new ScreenChooseInfo(METHOD_CALLBACK(SandboxGame, levelChosen));
 	gScreenChooseInfo->setBack(METHOD_CALLBACK(SandboxGame, disconnect));
 	mChoose = new Choose(gScreenChooseInfo);
@@ -101,6 +106,8 @@ void SandboxGame::startClient()
 void SandboxGame::startClient(bool host)
 {
 	mStatus.clear();
+	mInRound = false;
+	mMyID = 0;
 	mLevelLoader->loadLevelByID(0);
 	if (!mLevelLoader->name()[0])
 		return;
@@ -108,16 +115,152 @@ void SandboxGame::startClient(bool host)
 	mClient = new Client(host, mPlayerName.c_str());
 	mSandboxProxy = new SandboxProxy(*mClient);
 	mConnectionState = mClient->isOpen() ? STATE_CONNECTING : STATE_REFUSED;
-	mMaster = false;
+	mMaster = host && mClient->isOpen();
 	mLevelReady = host;
 	mLevelText = host ? mLevelLoader->name() : "";
 	Main::setState(this, true);
 }
 
+void SandboxGame::resume()
+{
+	Game::resume();
+	changeMyState(PlayerInfo::STATE_PLAYING);
+}
+
+void SandboxGame::changeMyState(PlayerInfo::PlayerState state)
+{
+	mStatus.changeStatusState(mMyID, mStatus.time(), state);
+	if (mConnectionState == STATE_CONNECTED)
+		mSandboxProxy->changeState(CGM_OTHERS, mStatus.time(), state);
+}
+
+void SandboxGame::endAllGames()
+{
+	if (mMaster && !mSandboxProxy->endGame(CGM_ALL))
+		disconnect();
+}
+
+void SandboxGame::gotoLobby()
+{
+	mInRound = false;
+	resetGame();
+	if (mGameState == STATE_MENU)
+		Main::setState(gScreenSandboxLobby, false);
+	else
+		Main::pushState(gScreenSandboxLobby);
+	changeMyState(PlayerInfo::STATE_LOBBY);
+}
+
+void SandboxGame::leaveGame()
+{
+	Main::setState(gScreenEnd, false);
+	changeMyState(PlayerInfo::STATE_ABORTED);
+}
+
+void SandboxGame::finishedGame()
+{
+	Main::pushState(gScreenEnd);
+	changeMyState(PlayerInfo::STATE_FINISHED);
+}
+
 void SandboxGame::update(float interval)
 {
 	mClient->processMessages(this);
+	if (!mInRound)
+	{
+		if (mGameState == STATE_MENU)
+			Game::update(interval);
+		return;
+	}
+
+	bool wasInPieces = sgoBall.isInPieces();
+	Tick lastUpdate = mStatus.ticks();
 	Game::update(interval);
+	mStatus.update(interval);
+
+	if (mGameState != STATE_RUNNING)
+		return;
+
+	if (sgoBall.isInPieces())
+	{
+		if (!wasInPieces)
+			mSandboxProxy->explode(CGM_OTHERS);
+		return;
+	}
+
+	// Resuming from the pause menu also runs the countdown.
+	bool newAttempt = wasInPieces || mStatus.playerMap().at(mMyID).trys == 0;
+	if (newAttempt)
+	{
+		mStatus.incTrys(mMyID, mStatus.time());
+		mSandboxProxy->newTry(CGM_OTHERS, mStatus.session(), mStatus.time());
+	}
+
+	if (newAttempt || mStatus.ticks() > lastUpdate || sgoBall.hasHitGoal())
+		mSandboxProxy->setPosition(CGM_OTHERS, mStatus.session(), mStatus.time(),
+		                           sgoBall.pos(), sgoBall.velocity());
+
+	if (sgoBall.hasHitGoal())
+		finishedGame();
+}
+
+void SandboxGame::drawOtherBalls(bool names) const
+{
+	if (!mInRound)
+		return;
+
+	FOREACH(mStatus.ballMap(), iter)
+	{
+		if (iter->second.mLastTime < 0)
+			continue;
+		const NetworkBall& ball = iter->second.mBall;
+		ball.drawGameBall();
+		if (names)
+			ball.drawName();
+	}
+}
+
+void SandboxGame::draw() const
+{
+	Game::draw();
+	drawOtherBalls(true);
+}
+
+void SandboxGame::drawWaterReflection() const
+{
+	Game::drawWaterReflection();
+	drawOtherBalls(false);
+}
+
+void SandboxGame::drawBallReflection() const
+{
+	Game::drawBallReflection();
+	drawOtherBalls(false);
+}
+
+void SandboxGame::drawHUD(float widthWindow, float heightWindow)
+{
+	if (mInRound)
+	{
+		int tenthSecond = (int) (mStatus.time() * 10.0f);
+		float scale = 0.06f;
+		float widthDefault = widthStrokeText("x:xx.x") * scale;
+
+		char strTime[24];
+		snprintf(strTime, sizeof(strTime), "%d:%02d.%01d", tenthSecond / 600,
+		         tenthSecond / 10 % 60, tenthSecond % 10);
+
+		glColor3f(1.0f, 1.0f, 0.0f);
+
+		glPushMatrix();
+		{
+			glTranslatef((widthWindow - widthDefault) / 2.0f, (heightWindow - scale), 0.0f);
+			glScalef(scale, scale, scale);
+
+			drawStrokeThickText(strTime);
+		}
+		glPopMatrix();
+	}
 }
 
 void SandboxGame::newUser(PlayerId id, bool me, const char* name)
@@ -134,15 +277,24 @@ void SandboxGame::newUser(PlayerId id, bool me, const char* name)
 	float f = (float)frac / one;
 	Color3 color(f * (base & 1), f * ((base >> 1) & 1), f * ((base >> 2) & 1));
 
-	mStatus.setName(id, name);
-	mStatus.setColor(id, color);
+	mStatus.setName(id, me, name);
+	mStatus.setColor(id, me, color);
 
 	if (me)
 	{
+		mMyID = id;
 		mConnectionState = STATE_CONNECTED;
 		mMaster = id == CGM_HOST;
 		if (!mMaster && !mSandboxProxy->sendStage(CGM_HOST))
 			mLevelText = "Send failed";
+	}
+	else
+	{
+		// A late joiner learns our state but waits for the next resumeGame.
+		const PlayerMap& players = mStatus.playerMap();
+		PlayerMap::const_iterator mine = players.find(mMyID);
+		if (mine != players.end())
+			mSandboxProxy->changeState(id, mine->second.time, mine->second.state);
 	}
 }
 
@@ -155,6 +307,8 @@ void SandboxGame::serverDisconnected()
 {
 	mConnectionState = STATE_DISCONNECTED;
 	mMaster = false;
+	if (mInRound)
+		gotoLobby();
 	mStatus.clear();
 	mLevelText.clear();
 }
@@ -167,7 +321,7 @@ void SandboxGame::sendStage(PlayerId sender)
 
 void SandboxGame::loadLevel(PlayerId sender, const std::string& name)
 {
-	if (sender != CGM_HOST)
+	if (sender != CGM_HOST || mInRound)
 		return;
 
 	int id = mLevelLoader->getIdByName(name.c_str());
@@ -189,11 +343,47 @@ void SandboxGame::loadLevel(PlayerId sender, const std::string& name)
 
 void SandboxGame::resumeGame(PlayerId sender, uint32_t session)
 {
-	if (sender != CGM_HOST || !mLevelReady)
+	if (sender != CGM_HOST || !mLevelReady || mInRound || session <= mStatus.session())
 		return;
 
-	// Protocol test only. Do not start the single-player simulation.
-	std::ostringstream text;
-	text << "Start " << session << " - " << mLevelLoader->name();
-	mLevelText = text.str();
+	mStatus.reset(session);
+	mInRound = true;
+	Main::popState();
+}
+
+void SandboxGame::endGame(PlayerId sender)
+{
+	if (sender == CGM_HOST && mInRound)
+		gotoLobby();
+}
+
+// Reject invalid timestamps before using them in physics or the results screen.
+static bool validTime(float time)
+{
+	return time >= 0 && time < 1e7f;
+}
+
+void SandboxGame::changeState(PlayerId sender, float time, uint32_t state)
+{
+	if (sender != mMyID && state < PlayerInfo::CNT_PLAYER_STATES && validTime(time))
+		mStatus.changeStatusState(sender, time, state);
+}
+
+void SandboxGame::newTry(PlayerId sender, uint32_t session, float time)
+{
+	if (mInRound && validTime(time))
+		mStatus.attemptNewTry(sender, session, time);
+}
+
+void SandboxGame::setPosition(PlayerId sender, uint32_t session, float time,
+    const Vector3& pos, const Vector3& vel)
+{
+	if (mInRound && validTime(time) && pos.len() < 1e5f && vel.len() < 1e4f)
+		mStatus.updatePosition(sender, session, time, pos, vel);
+}
+
+void SandboxGame::explode(PlayerId sender)
+{
+	if (mInRound)
+		mStatus.causeExplosion(sender);
 }

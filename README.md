@@ -59,9 +59,17 @@ The host can select **change level**, use the arrow keys and confirm with
 **choose**. Clients can join during selection. The host processes pending
 level requests once it returns to the lobby. A new client may receive the
 same level twice, once by broadcast and once in reply to its request.
-**Back** from level selection and **disconnect**
-from the lobby return to the main menu. **Start** currently tests the round
-signal only. The multiplayer simulation is still pending.
+**Back** from level selection and **disconnect** from the lobby return
+to the main menu.
+
+**Start** begins a round for the players in the lobby. Late joiners see
+who is playing and wait for the next round. Each player controls their
+own ball. Balls can pass through each other. Use the arrow keys to roll,
+Space to jump and Enter to retry.
+
+Reach the goal or press Esc and choose **give up** to see the results.
+The host can select **lobby** to end the round for everyone, including
+players still on the course.
 
 ### Code layout
 
@@ -69,14 +77,15 @@ The C++ lobby follows `sandbox_complete` (01319ee9). The menu screens live
 in [screen/sandbox](screen/sandbox). [SandboxGame](sandbox/SandboxGame.cpp)
 runs underneath the lobby and calls `Client::processMessages(this)` each frame.
 [SandboxProxy](sandbox/SandboxProxy.cpp) and [SandboxStub](sandbox/SandboxStub.cpp)
-implement the lobby methods from [Sandbox.idl](sandbox/Sandbox.idl) by hand.
+implement the lobby and game methods from [Sandbox.idl](sandbox/Sandbox.idl) by hand.
 The IDL documents the original method order. It is not a build input for
 a generator. [Client](net/Client.cpp) calls the [Rust interface](net/network.h)
 for discovery, TCP connections, player IDs, routing and event queues.
 
 ### Rust protocol test
 
-Either side can use the standalone Rust example instead of the game.
+Either side can use the standalone Rust example to test discovery, level
+selection and the start signal. Use two game instances to test ball movement.
 
 ```bash
 cargo run --example beacon -- server Alice

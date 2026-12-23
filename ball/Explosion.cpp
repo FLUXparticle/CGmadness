@@ -19,7 +19,6 @@
 
 #include "Explosion.hpp"
 
-#include "hw/keyboard.hpp"
 
 #include "macros.hpp"
 
@@ -104,7 +103,7 @@ float smallestError(float x)
 /*
  * interpolate explosion's position to destination
  */
-bool Explosion::update(float interval, Vector3& pos)
+bool Explosion::update(float interval, Vector3& pos, bool skip)
 {
 	float t = gExplosionTime / gMaxExplosionTime;
 
@@ -137,7 +136,7 @@ bool Explosion::update(float interval, Vector3& pos)
 
 	gExplosionTime += interval;
 
-	if (wasKeyPressed(KEY_ENTER) && gMaxExplosionTime - gExplosionTime > 1.0f)
+	if (skip && gMaxExplosionTime - gExplosionTime > 1.0f)
 	{
 		gExplosionTime = gMaxExplosionTime - 1.0f;
 
