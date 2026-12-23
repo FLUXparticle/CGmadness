@@ -1,22 +1,32 @@
 #ifndef CGM_NETWORK_H
 #define CGM_NETWORK_H
 
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// Rust owns the layout. Use a valid handle on one thread and destroy it once.
-// Creation returns NULL on failure. Destroy also accepts NULL.
-typedef struct BeaconServer BeaconServer;
-typedef struct BeaconClient BeaconClient;
+typedef struct Network Network;
+typedef uint32_t PlayerId;
+#define CGM_ALL 0
+#define CGM_HOST 1
+#define CGM_OTHERS UINT32_MAX
 
-BeaconServer* cgm_server_create(void);
-int cgm_server_update(BeaconServer* server); // active clients, or -1 on error
-void cgm_server_destroy(BeaconServer* server);
+enum { CGM_EMPTY, CGM_CONNECTED, CGM_JOINED, CGM_LEFT, CGM_MESSAGE, CGM_DISCONNECTED };
+typedef struct {
+    PlayerId player;
+    uint32_t size;
+    uint8_t data[1024]; // Joined: name without terminator. Message: opaque bytes.
+} NetworkEvent;
 
-BeaconClient* cgm_client_create(void);
-int cgm_client_update(BeaconClient* client); // 0 waiting, 1 found, -1 on error
-void cgm_client_destroy(BeaconClient* client);
+// Use one handle per session on the game thread. The buffers stay with C++.
+Network* cgm_open(bool host, const char* name);
+bool cgm_send(const Network* network, PlayerId target, const uint8_t* data, size_t size);
+int32_t cgm_receive(Network* network, NetworkEvent* event);
+void cgm_close(Network* network);
 
 #ifdef __cplusplus
 }

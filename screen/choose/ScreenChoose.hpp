@@ -37,11 +37,12 @@ public:
 
 	void show();
 
-private:
+protected:
 	SpinEdit gseLevel;
 
 	Button bBack;
 
+private:
 	Singleton<LevelLoader> mLevelLoader;
 
 	void clickButtonBack();

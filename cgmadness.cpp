@@ -42,7 +42,8 @@
 void usage()
 {
 	printf("usage: cgmadness [options...]\n");
-	printf("  --windowed       start in a window\n");
+	printf("  --windowed       start in a window (default)\n");
+	printf("  --fullscreen     start in fullscreen mode\n");
 	usageFeatures();
 }
 
@@ -56,10 +57,12 @@ int main(int argc, char* argv[])
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH);
 
-	bool windowed = false;
+	bool windowed = true;
 	for (int i = 1; i < argc; ++i)
 		if (std::strcmp(argv[i], "--windowed") == 0)
 			windowed = true;
+		else if (std::strcmp(argv[i], "--fullscreen") == 0)
+			windowed = false;
 
 	if (windowed)
 		glutInitWindowSize(800, 600);

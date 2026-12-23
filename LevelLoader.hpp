@@ -29,6 +29,7 @@ public:
   virtual ~LevelLoader();
   
   int maxID() const;
+  int getIdByName(const char* name) const;
   const char* name() const;
 
   void loadLevelByID(int id);

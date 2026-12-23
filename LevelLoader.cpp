@@ -29,7 +29,7 @@
 #include <string.h>
 
 LevelLoader::LevelLoader() :
-	gLoadedLevel(-1)
+	gLoadedLevel(-1), sgCurLevelname("")
 {
 	createStringListFromDir(&sgLevels, "levels");
 }
@@ -52,6 +52,7 @@ void LevelLoader::loadLevelByID(int id)
 		{
 			destroyLevel();
 			gLoadedLevel = -1;
+			sgCurLevelname = "";
 		}
 
 		if (id >= 0 && loadLevelFromFile(sgLevels.strings[id]))
@@ -68,4 +69,17 @@ void LevelLoader::loadLevelByID(int id)
 				strlen(sgLevels.strings[gLoadedLevel]) + 1;
 		}
 	}
+}
+
+// Only select a file from our own level list, never a path supplied by a peer.
+int LevelLoader::getIdByName(const char* name) const
+{
+    for (int i = 0; i < sgLevels.count; ++i)
+    {
+        const char* path = sgLevels.strings[i];
+        const char* shortName = path + strlen(path) + 1;
+        if (strcmp(shortName, name) == 0)
+            return i;
+    }
+    return -1;
 }

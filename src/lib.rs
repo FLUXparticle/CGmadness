@@ -1,131 +1,198 @@
-//! LAN-Spielersuche für CG Madness. Beide Rollen werden einmal pro Frame aktualisiert.
-
+//! Eine Lobby hat einen Netzwerk-Thread. Spiel und CLI senden und empfangen
+//! über zwei begrenzte Kanäle, ohne auf Netzwerkzugriffe warten zu müssen.
+mod discovery;
 mod ffi;
+mod server;
+mod wire;
 
-use std::collections::HashMap;
+pub use discovery::{BeaconClient, BeaconServer, PORT};
+use server::Server;
 use std::io::{self, ErrorKind};
-use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use wire::*;
 
-pub const PORT: u16 = 42042;
-const BEACON: &[u8] = b"CGMADNESS/1";
-const REPLY: &[u8] = b"CGMADNESS/1 CLIENT";
-const INTERVAL: Duration = Duration::from_secs(1);
-const TIMEOUT: Duration = Duration::from_secs(5);
+pub const ALL: u32 = 0;
+pub const HOST: u32 = 1;
+pub const OTHERS: u32 = u32::MAX;
+const VERSION: u32 = 0x43474d02; // CGM, Version 2
+const TICK: Duration = Duration::from_millis(10);
 
-fn open_socket() -> io::Result<UdpSocket> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, PORT))?;
-    socket.set_nonblocking(true)?;
-    Ok(socket)
+fn valid_name(name: &[u8]) -> bool {
+    (1..=16).contains(&name.len()) && name.iter().all(|c| c.is_ascii_alphanumeric() || *c == b' ')
 }
 
-pub struct BeaconServer {
-    socket: UdpSocket,
-    next_send: Instant,
-    clients: HashMap<SocketAddr, Instant>,
-    buffer: [u8; 65535],
+#[derive(Debug, PartialEq)]
+pub enum Event {
+    Connected(u32),
+    Joined(u32, String),
+    Left(u32),
+    Message(u32, Vec<u8>),
+    Disconnected,
 }
 
-impl BeaconServer {
-    pub fn new() -> io::Result<Self> {
-        let socket = open_socket()?;
-        socket.set_broadcast(true)?;
-        Ok(Self::from_socket(socket))
-    }
-
-    fn from_socket(socket: UdpSocket) -> Self {
-        Self {
-            socket,
-            clients: HashMap::new(),
-            buffer: [0; 65535],
-            next_send: Instant::now(),
-        }
-    }
-
-    pub fn client_count(&self) -> usize {
-        self.clients.len()
-    }
-
-    fn receive_reply(&mut self, now: Instant) -> io::Result<()> {
-        // Jede Adresse zählt nur einmal, auch wenn sie jede Sekunde antwortet.
-        match self.socket.recv_from(&mut self.buffer) {
-            Ok((size, from)) if &self.buffer[..size] == REPLY => {
-                self.clients.insert(from, now);
-            }
-            Ok(_) => {}
-            Err(e) if e.kind() == ErrorKind::WouldBlock => {}
-            Err(e) => return Err(e),
-        }
-        self.clients
-            .retain(|_, seen| now.duration_since(*seen) < TIMEOUT);
-        Ok(())
-    }
-
-    /// Sendet beim ersten Aufruf und danach höchstens einmal pro Sekunde.
-    /// Bei vollem Sendepuffer versuchen wir es im nächsten Frame erneut.
-    pub fn update(&mut self) -> io::Result<bool> {
-        let now = Instant::now();
-        self.receive_reply(now)?;
-        if now < self.next_send {
-            return Ok(false);
-        }
-
-        match self.socket.send_to(BEACON, (Ipv4Addr::BROADCAST, PORT)) {
-            Ok(_) => {
-                self.next_send = Instant::now() + INTERVAL;
-                Ok(true)
-            }
-            Err(e) if e.kind() == ErrorKind::WouldBlock => Ok(false),
-            Err(e) => Err(e),
-        }
-    }
+pub struct Network {
+    connected: bool,
+    outgoing: Option<SyncSender<Frame>>,
+    incoming: Receiver<Event>,
+    worker: Option<JoinHandle<io::Result<()>>>,
 }
 
-pub struct BeaconClient {
-    socket: UdpSocket,
-    last_seen: Option<(SocketAddr, Instant)>,
-    // Auch fremde UDP-Pakete sollen unter Windows vollständig in den Puffer passen.
-    buffer: [u8; 65535],
-}
-
-impl BeaconClient {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self::from_socket(open_socket()?))
+impl Network {
+    pub fn host(name: &str) -> io::Result<Self> {
+        let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, PORT))?;
+        let (server, client) = Server::start(listener)?;
+        Self::spawn(
+            name,
+            Some((server, Some(BeaconServer::new()?))),
+            Some(client),
+        )
     }
 
-    fn from_socket(socket: UdpSocket) -> Self {
-        Self {
-            socket,
-            last_seen: None,
-            buffer: [0; 65535],
+    pub fn join(name: &str) -> io::Result<Self> {
+        Self::spawn(name, None, None)
+    }
+
+    fn spawn(
+        name: &str,
+        host: Option<(Server, Option<BeaconServer>)>,
+        client: Option<Connection>,
+    ) -> io::Result<Self> {
+        if !valid_name(name.as_bytes()) {
+            return Err(ErrorKind::InvalidInput.into());
         }
+        let (outgoing, commands) = mpsc::sync_channel(128);
+        let (events, incoming) = mpsc::sync_channel(128);
+        let hello = Frame::new(HELLO, VERSION, name.as_bytes());
+        let worker =
+            thread::Builder::new().spawn(move || run(host, client, hello, commands, events))?;
+        Ok(Self {
+            connected: false,
+            outgoing: Some(outgoing),
+            incoming,
+            worker: Some(worker),
+        })
     }
 
-    /// Liefert auch zwischen zwei Beacons die Adresse des zuletzt gesehenen Servers.
-    /// Nach fünf Sekunden ohne gültiges Paket verschwindet er wieder.
-    pub fn poll(&mut self) -> io::Result<Option<SocketAddr>> {
-        // Pro Frame höchstens ein Paket lesen, damit die Spielschleife weiterläuft.
-        match self.socket.recv_from(&mut self.buffer) {
-            Ok((size, from)) if &self.buffer[..size] == BEACON => {
-                self.last_seen = Some((from, Instant::now()));
-                // Nur der Absender des Beacons erhält unsere Antwort.
-                match self.socket.send_to(REPLY, from) {
-                    Err(e) if e.kind() != ErrorKind::WouldBlock => return Err(e),
-                    _ => {}
+    pub fn send(&self, target: u32, data: &[u8]) -> bool {
+        self.connected
+            && data.len() <= MAX_DATA
+            && self
+                .outgoing
+                .as_ref()
+                .unwrap()
+                .try_send(Frame::new(DATA, target, data))
+                .is_ok()
+    }
+
+    pub fn receive(&mut self) -> Option<Event> {
+        match self.incoming.try_recv() {
+            Ok(event) => {
+                if matches!(event, Event::Connected(_)) {
+                    self.connected = true;
                 }
+                Some(event)
             }
-            // Ein fremdes Paket oder ein leerer Socket ändern den Status nicht.
-            Ok(_) => {}
-            Err(e) if e.kind() == ErrorKind::WouldBlock => {}
-            Err(e) => return Err(e),
+            Err(TryRecvError::Disconnected) if self.worker.is_some() => {
+                self.connected = false;
+                self.finish();
+                Some(Event::Disconnected)
+            }
+            _ => None,
         }
-
-        Ok(self.visible_server(Instant::now()))
     }
 
-    fn visible_server(&self, now: Instant) -> Option<SocketAddr> {
-        let (address, seen) = self.last_seen?;
-        (now.duration_since(seen) < TIMEOUT).then_some(address)
+    fn finish(&mut self) {
+        if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
+            match worker.join() {
+                Ok(Err(e)) if e.kind() != ErrorKind::UnexpectedEof => eprintln!("Network: {e}"),
+                Err(_) => eprintln!("Network thread stopped unexpectedly"),
+                _ => {}
+            }
+        }
+    }
+}
+
+impl Drop for Network {
+    fn drop(&mut self) {
+        // Der letzte Sender wird geschlossen, bevor wir auf den Thread warten.
+        self.outgoing.take();
+        self.finish();
+    }
+}
+
+fn discover(commands: &Receiver<Frame>) -> io::Result<Option<Connection>> {
+    let mut discovery = BeaconClient::new()?;
+    loop {
+        if matches!(commands.try_recv(), Err(TryRecvError::Disconnected)) {
+            return Ok(None);
+        }
+        if let Some(address) = discovery.poll()? {
+            if let Ok(stream) = TcpStream::connect_timeout(&address, Duration::from_millis(250)) {
+                return Connection::new(stream).map(Some);
+            }
+            thread::park_timeout(Duration::from_millis(200));
+        }
+        thread::park_timeout(TICK);
+    }
+}
+
+fn run(
+    mut host: Option<(Server, Option<BeaconServer>)>,
+    client: Option<Connection>,
+    hello: Frame,
+    commands: Receiver<Frame>,
+    events: SyncSender<Event>,
+) -> io::Result<()> {
+    let mut client = match client {
+        Some(client) => client,
+        None => match discover(&commands)? {
+            Some(client) => client,
+            None => return Ok(()),
+        },
+    };
+    client.queue(&hello);
+    let mut connected = false;
+    let start = Instant::now();
+    loop {
+        if let Some((server, beacon)) = &mut host {
+            server.update()?;
+            if let Some(beacon) = beacon {
+                beacon.update()?;
+            }
+        }
+        loop {
+            match commands.try_recv() {
+                Ok(frame) => client.queue(&frame),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Ok(()),
+            }
+        }
+        if !connected && start.elapsed() >= Duration::from_secs(5) {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        for frame in client.poll()? {
+            let id = frame.player;
+            let event = match frame.kind {
+                HELLO if !connected && frame.data.is_empty() => {
+                    connected = true;
+                    Event::Connected(id)
+                }
+                JOIN if connected && valid_name(&frame.data) => {
+                    Event::Joined(id, String::from_utf8(frame.data).unwrap())
+                }
+                LEFT if connected => Event::Left(id),
+                DATA if connected => Event::Message(id, frame.data),
+                _ => return Err(ErrorKind::InvalidData.into()),
+            };
+            events
+                .try_send(event)
+                .map_err(|_| io::Error::other("Event queue full or closed"))?;
+        }
+        thread::park_timeout(TICK);
     }
 }
 
