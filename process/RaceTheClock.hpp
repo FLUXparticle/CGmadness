@@ -40,6 +40,7 @@ public:
 private:
 	float gGameTime;
 	
+	SmartPointer<class ScreenGameMain1> gScreenMain1;
 	SmartPointer<class ScreenGameEnd> gScreenEnd;
 
 	void stopWatch();

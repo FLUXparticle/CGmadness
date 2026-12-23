@@ -70,7 +70,6 @@ protected:
 
 	Process* mPrevious;
 
-	SmartPointer<class ScreenGameMain1> gScreenMain1;
 	SmartPointer<class ScreenGameMain2> gScreenMain2;
 
   void pauseGame();

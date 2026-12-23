@@ -82,7 +82,7 @@ INCLUDE :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.h' -
 SRC     :=  $(CODE) $(INCLUDE)
 DATA    :=  $(wildcard data/*.tga levels/*.cgm) $(SHADER:%=%.vert) $(SHADER:%=%.frag)
 DLL     :=  glut32.dll glew32.dll
-DEV     :=  $(wildcard *.pl)
+DEV     :=  $(wildcard *.pl) sandbox/Sandbox.idl
 DOC     :=  license.txt credits.txt
 DOC_DEV :=  $(DOC) compile.txt
 

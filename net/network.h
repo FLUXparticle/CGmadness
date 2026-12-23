@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-typedef struct Network Network;
+typedef struct CgmNetwork CgmNetwork;
 typedef uint32_t PlayerId;
 #define CGM_ALL 0
 #define CGM_HOST 1
@@ -23,10 +23,10 @@ typedef struct {
 } NetworkEvent;
 
 // Use one handle per session on the game thread. The buffers stay with C++.
-Network* cgm_open(bool host, const char* name);
-bool cgm_send(const Network* network, PlayerId target, const uint8_t* data, size_t size);
-int32_t cgm_receive(Network* network, NetworkEvent* event);
-void cgm_close(Network* network);
+CgmNetwork* cgm_open(bool host, const char* name);
+bool cgm_send(const CgmNetwork* network, PlayerId target, const uint8_t* data, size_t size);
+int32_t cgm_receive(CgmNetwork* network, NetworkEvent* event);
+void cgm_close(CgmNetwork* network);
 
 #ifdef __cplusplus
 }

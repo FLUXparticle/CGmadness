@@ -37,12 +37,13 @@ public:
 
 	void show();
 
-protected:
+	void setBack(const Caller& back) { bBack.mClick = back; }
+
+private:
 	SpinEdit gseLevel;
 
 	Button bBack;
 
-private:
 	Singleton<LevelLoader> mLevelLoader;
 
 	void clickButtonBack();

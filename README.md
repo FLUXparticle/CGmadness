@@ -25,8 +25,7 @@ Cargo and links the Rust static library into the game. The level converter
 remains a standalone C++ program.
 
 Use `make run` to build and start the game in an 800 × 600 window.
-Running the executable directly starts it full screen unless you pass
-`--windowed`.
+The executable also defaults to a window. Pass `--fullscreen` for full screen.
 
 #### macOS
 
@@ -51,25 +50,38 @@ the build tools, then run `make`.
 
 ## Network Game
 
-Select **Network Game → server** on one computer and **Network Game → client**
-on another in the same LAN. Press Esc to leave a lobby and release its socket.
-C++ calls Rust once per frame through [network.h](screen/network/network.h).
-Rust handles discovery and timeouts. The server counts distinct client
-addresses that replied within the last five seconds, excluding the host.
-This tests LAN presence only. Joining a game and synchronizing players are
-still separate steps.
+Select **Network Game**, enter a player name and choose **continue**.
+The game remembers your name until you quit. Choose **server** on one
+computer and **client** on another in the same LAN. The client discovers
+the server via UDP broadcast and connects over TCP, both on port 42042.
 
-## Rust LAN beacon example
+The host can select **change level**, use the arrow keys and confirm with
+**choose**. Clients can join during selection. The host processes pending
+level requests once it returns to the lobby. A new client may receive the
+same level twice, once by broadcast and once in reply to its request.
+**Back** from level selection and **disconnect**
+from the lobby return to the main menu. **Start** currently tests the round
+signal only. The multiplayer simulation is still pending.
 
-Run the same example on two machines in the same IPv4 broadcast domain.
-On the host run `cargo run --example beacon -- server`.
-On the other machine run `cargo run --example beacon -- client`.
+### Code layout
 
-Both roles bind UDP port 42042. Run only one instance per machine.
-The server broadcasts `CGMADNESS/1` once a second. Stop it with Ctrl+C.
-The client should report the server missing after five seconds and detect
-it again when it restarts. A firewall may block incoming broadcasts.
+The C++ lobby follows `sandbox_complete` (01319ee9). The menu screens live
+in [screen/sandbox](screen/sandbox). [SandboxGame](sandbox/SandboxGame.cpp)
+runs underneath the lobby and calls `Client::processMessages(this)` each frame.
+[SandboxProxy](sandbox/SandboxProxy.cpp) and [SandboxStub](sandbox/SandboxStub.cpp)
+implement the lobby methods from [Sandbox.idl](sandbox/Sandbox.idl) by hand.
+The IDL documents the original method order. It is not a build input for
+a generator. [Client](net/Client.cpp) calls the [Rust interface](net/network.h)
+for discovery, TCP connections, player IDs, routing and event queues.
 
-The example uses the same Rust logic as the game. Each client replies to
-the sender with `CGMADNESS/1 CLIENT`. The server prints the active count
-when sending a beacon. Run `cargo test` for local loopback tests.
+### Rust protocol test
+
+Either side can use the standalone Rust example instead of the game.
+
+```bash
+cargo run --example beacon -- server Alice
+cargo run --example beacon -- client Bob
+```
+
+On the server, enter `1` or `2` to select a test level and `s` to send the
+start signal. Enter `q` on either side to quit. Run `cargo test` for loopback tests.

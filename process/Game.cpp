@@ -21,7 +21,6 @@
 
 #include "hw/features.hpp"
 
-#include "screen/game/ScreenGameMain1.hpp"
 #include "screen/game/ScreenGameMain2.hpp"
 
 #include "process/Main.hpp"
@@ -48,7 +47,6 @@ PlayersBall& Game::sgoBall = PlayersBall::sgoBall;
 
 Game::Game()
 {
-	gScreenMain1 = new ScreenGameMain1(this);
 	gScreenMain2 = new ScreenGameMain2(this);
 
 	mTextureRing = loadTexture("data/ring.tga", false);
@@ -223,8 +221,6 @@ void Game::resetGame()
 	resetBallCamera();
 
 	updateGameField(sgoBall);
-
-	Main::pushState(gScreenMain1);
 }
 
 void Game::leaveGame()

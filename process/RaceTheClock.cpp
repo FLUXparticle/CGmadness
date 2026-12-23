@@ -20,6 +20,7 @@
 #include "RaceTheClock.hpp"
 
 #include "screen/game/ScreenGameEnd.hpp"
+#include "screen/game/ScreenGameMain1.hpp"
 
 #include "process/Main.hpp"
 
@@ -33,6 +34,7 @@
 
 RaceTheClock::RaceTheClock()
 {
+	gScreenMain1 = new ScreenGameMain1(this);
 	gScreenEnd = new ScreenGameEnd(this);
 }
 
@@ -44,6 +46,7 @@ RaceTheClock::~RaceTheClock()
 void RaceTheClock::resetGame()
 {
 	Game::resetGame();
+	Main::pushState(gScreenMain1);
 	resetGameTime();
 }
 

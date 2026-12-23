@@ -25,6 +25,7 @@
 
 #include "process/Choose.hpp"
 #include "process/Editor.hpp"
+#include "sandbox/Sandbox.hpp"
 
 #include "utils/Callback.hpp"
 
@@ -35,7 +36,7 @@
 
 #include <cstdlib>
 
-ScreenMain::ScreenMain() : network(this)
+ScreenMain::ScreenMain()
 {
 	gScreenChooseInfo = new ScreenChooseInfo(METHOD_CALLBACK(ScreenMain, clickButtonChooseEditor));
 
@@ -43,8 +44,8 @@ ScreenMain::ScreenMain() : network(this)
 	bRaceTheClock = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonRaceTheClock), "Race the Clock", KEY_ENTER);
 	addItem(&bRaceTheClock); y -= 1.25f;
 
-	bNetwork = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonNetwork), "Network Game", 's');
-	addItem(&bNetwork); y -= 1.25f;
+	bSandbox = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonSandbox), "Network Game", 's');
+	addItem(&bSandbox); y -= 1.25f;
 
 	bCGMEditor = Button(y, METHOD_CALLBACK(ScreenMain, clickButtonCGMEditor), "Editor", 'e');
 	addItem(&bCGMEditor); y -= 1.25f;
@@ -67,9 +68,9 @@ void ScreenMain::clickButtonRaceTheClock()
 	Main::setState(mChoose, true);
 }
 
-void ScreenMain::clickButtonNetwork()
+void ScreenMain::clickButtonSandbox()
 {
-	Main::setState(&network, false);
+	Main::setState(mSandbox, true);
 }
 
 void ScreenMain::clickButtonCGMEditor()

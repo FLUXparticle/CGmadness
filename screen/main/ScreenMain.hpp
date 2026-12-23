@@ -23,7 +23,6 @@
 #include "screen/Screen.hpp"
 
 #include "gui/Button.hpp"
-#include "screen/network/ScreenNetwork.hpp"
 
 #include "utils/Singleton.hpp"
 #include "utils/SmartPointer.hpp"
@@ -36,8 +35,7 @@ public:
 
 private:
 	Button bRaceTheClock;
-	Button bNetwork;
-	ScreenNetwork network;
+	Button bSandbox;
 	Button bCGMEditor;
 	Button bHelp;
 	Button bQuit;
@@ -47,9 +45,10 @@ private:
 	Singleton<class ScreenGameHelp> gScreenGameHelp;
 	SmartPointer<class Choose> mChoose;
 	Singleton<class Editor> mEditor;
+	Singleton<class Sandbox> mSandbox;
 
 	void clickButtonRaceTheClock();
-	void clickButtonNetwork();
+	void clickButtonSandbox();
 	void clickButtonCGMEditor();
 	void clickButtonHelp();
 	void clickButtonQuit();
