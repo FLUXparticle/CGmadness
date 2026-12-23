@@ -37,3 +37,22 @@ brew install gcc glew
 make
 ```
 
+## Rust LAN beacon example
+
+Run the same example on two machines in the same IPv4 broadcast domain.
+On the host run `cargo run --example beacon -- server`.
+On the other machine run `cargo run --example beacon -- client`.
+
+Both roles bind UDP port 42042. Run only one instance per machine.
+The server broadcasts `CGMADNESS/1` once a second. Stop it with Ctrl+C.
+The client should report the server missing after five seconds and detect
+it again when it restarts. A firewall may block incoming broadcasts.
+
+The example simulates a game loop. Later the C++ menu can own one Rust
+instance per screen through an opaque handle. Call `update()` or `poll()`
+once per frame and release the handle when leaving the screen. The client
+returns the last visible address even between packets. A beacon only
+announces a server. Joining a game is a separate step.
+
+Run `cargo test` for a loopback test on one machine. The C++ game still
+builds independently with `make`.

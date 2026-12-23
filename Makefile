@@ -73,8 +73,8 @@ findOpenGL  = $(if $(findstring /callback.o,$(1)),$(LIBS_OPENGL))
 FIND_LIBS := findOpenGL
 
 MAINS   :=  $(shell $(PERL) mains.pl)
-CODE    :=  $(subst ./,,$(shell find . -name '*.c' -or -name '*.cpp'))
-INCLUDE :=  $(subst ./,,$(shell find . -name '*.h' -or -name '*.hpp' -or -name '*.inc'))
+CODE    :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.c' -o -name '*.cpp' \) -print))
+INCLUDE :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' \) -print))
 SRC     :=  $(CODE) $(INCLUDE)
 DATA    :=  $(wildcard data/*.tga levels/*.cgm) $(SHADER:%=%.vert) $(SHADER:%=%.frag)
 DLL     :=  glut32.dll glew32.dll

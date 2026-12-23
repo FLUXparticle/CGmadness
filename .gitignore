@@ -9,6 +9,7 @@ debug
 *.debug
 *.exe
 *.cgm.highscore
+/target/
 
 cgmadness
 convert-cgm
