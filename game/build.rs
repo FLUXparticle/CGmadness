@@ -2,8 +2,9 @@ use std::{env, fs, path::Path, process::Command};
 
 fn watch_sources(dir: &Path) {
     for entry in fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
             if !matches!(
                 path.file_name().unwrap().to_str(),
                 Some("target" | "build" | "game")
@@ -29,6 +30,8 @@ fn main() {
         .status()
         .expect("Make and the C++ toolchain must be on PATH");
     assert!(status.success(), "C++ build failed");
+    // Rebuild after make clean even when the Rust sources have not changed.
+    println!("cargo:rerun-if-changed=../build/libcgm_legacy.a");
     let root = env::current_dir().unwrap();
     println!(
         "cargo:rustc-link-search=native={}/build",

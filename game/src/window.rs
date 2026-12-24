@@ -16,12 +16,15 @@ unsafe extern "C" {
 pub fn poll_events() -> bool {
     unsafe { cgm_poll_events() }
 }
+
 pub fn idle() -> bool {
     unsafe { cgm_idle() }
 }
+
 pub fn interval() -> Duration {
     Duration::from_millis(unsafe { cgm_interval_ms() } as u64)
 }
+
 pub fn draw(game: &mut impl Process) {
     unsafe { cgm_check_freeze() };
     let aspect = unsafe { cgm_aspect() };

@@ -19,10 +19,6 @@
 
 #include "idle.hpp"
 
-
-
-#include <cstdlib>
-
 float sgIdleProgress;
 bool sgIdleWorking = 0;
 
@@ -51,12 +47,10 @@ void startIdle(int steps, funcIdle idle)
 
 	sgIdleProgress = 0.0f;
 	sgIdleWorking = true;
-
 }
 
 void stopIdle(void)
 {
 	sgIdleProgress = 1.0f;
 	sgIdleWorking = false;
-
 }

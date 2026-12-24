@@ -25,11 +25,9 @@ CXXFLAGS = $(CFLAGS) -pedantic -include cstdlib -include Prefix.pch -I.
 
 LD := $(CPREFIX)g++
 LDFLAGS :=
-LIBS_OPENGL :=
 
 PERL := perl
-RUST_LIB := target/debug/libcgmadness.a
-RUST_SRC := Cargo.toml Cargo.lock $(wildcard src/*.rs)
+RUST_SRC := Cargo.toml Cargo.lock game/Cargo.toml game/build.rs $(wildcard src/*.rs game/src/*.rs examples/*.rs)
 
 MACHINE := $(shell $(CC) -dumpmachine)
 BUILD := build/$(MACHINE)
@@ -47,23 +45,17 @@ GLUT_H := <GL/freeglut.h>
 # Native Windows builds with MinGW-w64 (MSYS2 UCRT64)
 ifneq ($(findstring mingw32,$(MACHINE)),)
 	CFLAGS += -DWIN32
-	RUST_SYSTEM_LIBS := -lws2_32 -luserenv -lbcrypt -lntdll -ldbghelp -lsynchronization -ladvapi32
 	CXXFLAGS += -std=gnu++14 -DGLUT_DISABLE_ATEXIT_HACK
-	LIBS_OPENGL += -lfreeglut -lglu32 -lopengl32 -lglew32
 	EXECSUFFIX := .exe
 endif
 ifneq ($(findstring linux-gnu,$(MACHINE)),)
 	CXXFLAGS += -ansi
-	RUST_SYSTEM_LIBS := -ldl -lpthread -lm
-	LIBS_OPENGL += -lglut -lGLU -lGL -lGLEW
 	EXECSUFFIX :=
 endif
 ifneq ($(findstring apple-darwin,$(MACHINE)),)
 	CFLAGS += -DDARWIN
 	GLEW_PREFIX := $(shell brew --prefix glew 2>/dev/null || echo /opt/local)
 	CXXFLAGS += -I$(GLEW_PREFIX)/include
-	LDFLAGS += -L$(GLEW_PREFIX)/lib
-	LIBS_OPENGL += -framework OpenGL -framework GLUT -lGLEW
 	EXECSUFFIX :=
 	GL_H := <GL/glew.h>
 	GLU_H := <GL/glew.h>
@@ -71,10 +63,6 @@ ifneq ($(findstring apple-darwin,$(MACHINE)),)
 endif
 
 CXXFLAGS += -DGL_H="$(GL_H)" -DGLU_H="$(GLU_H)" -DGLUT_H="$(GLUT_H)"
-
-findOpenGL  = $(if $(findstring /callback.o,$(1)),$(LIBS_OPENGL))
-
-FIND_LIBS := findOpenGL
 
 MAINS   :=  cgmadness $(shell $(PERL) mains.pl)
 CODE    :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.c' -o -name '*.cpp' \) -print))
@@ -84,12 +72,12 @@ DATA    :=  $(wildcard data/*.tga levels/*.cgm) $(SHADER:%=%.vert) $(SHADER:%=%.
 DLL     :=  glut32.dll glew32.dll
 DEV     :=  $(wildcard *.pl) sandbox/Sandbox.idl
 DOC     :=  license.txt credits.txt
-DOC_DEV :=  $(DOC) compile.txt
+DOC_DEV :=  $(DOC) README.md
 
 EXEC    :=  $(MAINS:%=%$(EXECSUFFIX))
 LEGACY := build/libcgm_legacy.a
 DEP     :=  $(CODE:%=$(DEPS)/%.d) $(MAINS:%=$(DEPS)/%.o.d)
-CLEAN   :=  $(BUILD) $(EXEC)
+CLEAN   :=  $(BUILD) $(EXEC) $(LEGACY)
 
 # main part
 .PHONY: all
@@ -98,8 +86,7 @@ all: $(EXEC)
 # Cargo calls only this target. Recreate the archive so removed objects disappear.
 $(LEGACY): Makefile modules.pl
 	@echo "  AR $@"
-	@$(AR) crs $@.tmp $(filter %.o,$^)
-	@mv $@.tmp $@
+	@$(AR) crs $@.$$$$ $(filter %.o,$^) && mv $@.$$$$ $@
 
 .PHONY: $(PROJECT)$(EXECSUFFIX) run
 $(PROJECT)$(EXECSUFFIX):
@@ -128,13 +115,13 @@ debug:
 
 %$(EXECSUFFIX): $(BUILD)/%.o
 	@echo "  LINK $@"
-	@$(LD) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(EXTRA_LIBS) $(foreach find, $(FIND_LIBS), $(call $(find),$^)) -o $@
+	@$(LD) $(LDFLAGS) $(filter %.o,$^) -o $@
 
 $(BUILD)/%.o: %.c | $$(@D)/.
 	@echo "  CC $@"
 	@$(CC) -c $(CFLAGS) $< -o $@
 
-$(BUILD)/%.o: %.cpp Prefix.pch | $$(@D)/.
+$(BUILD)/%.o: %.cpp Prefix.pch Makefile | $$(@D)/.
 	@echo "  CXX $@"
 	@$(CXX) -c $(CXXFLAGS) $< -o $@
 

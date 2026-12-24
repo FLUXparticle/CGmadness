@@ -1,9 +1,10 @@
-mod process;
-mod process_stack;
-use process::{CppProcess, RawProcess};
 mod game_clock;
 mod game_loop;
+mod process;
+mod process_stack;
 mod window;
+
+use process::{CppProcess, RawProcess};
 // Link the Rust network exports used by the C++ client.
 use cgmadness as _;
 use std::{

@@ -1,4 +1,9 @@
-use std::ptr::NonNull;
+use crate::process_stack::{StackAction, StackEntry};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    ptr::{self, NonNull},
+};
 
 pub trait Process {
     fn update(&mut self, dt: f32);
@@ -46,9 +51,6 @@ impl Process for CppProcess {
         unsafe { cgm_process_draw_hud(self.0.as_ptr(), width, height) }
     }
 }
-
-use crate::process_stack::{StackAction, StackEntry};
-use std::{cell::RefCell, collections::VecDeque, ptr};
 
 unsafe extern "C" {
     fn cgm_process_start(p: *mut RawProcess, previous: *mut RawProcess, pushed: bool);

@@ -1,10 +1,8 @@
-use crate::{game_clock::GameClock, window};
+use crate::{game_clock::GameClock, process::Process, window};
 use std::{
     thread,
     time::{Duration, Instant},
 };
-
-use crate::process::Process;
 
 pub fn run(game: &mut impl Process) {
     let start = Instant::now();

@@ -19,13 +19,22 @@ fi
 
 ## Build
 
-Run `make` from the project root. The game requires a C++ compiler, Perl,
-OpenGL, GLUT, GLEW and a Rust toolchain supporting edition 2024. Make runs
-Cargo and links the Rust static library into the game. The level converter
-remains a standalone C++ program.
+Run `cargo run` from the project root to start in an 800 × 600 window.
+Use `cargo run -- --fullscreen` for full screen. The game requires Rust
+(edition 2024), Make, Perl, a C++ compiler, OpenGL, FreeGLUT (Apple GLUT
+on macOS), GLU and GLEW.
 
-Use `make run` to build and start the game in an 800 × 600 window.
-The executable also defaults to a window. Pass `--fullscreen` for full screen.
+Cargo runs [game/build.rs](game/build.rs) to build the legacy C++ archive
+with Make. The [Rust game loop](game/src/game_loop.rs) polls GLUT and runs
+all pending 16 ms simulation steps. The [process stack](game/src/process_stack.rs)
+updates each process before applying queued transitions. C++ owns the process
+objects and renders the scene and HUD. Window events and OpenGL stay on the
+main thread.
+
+`make run` forwards to Cargo. `make` also builds the standalone C++ level
+converter and copies the game into the project root. Use `make convert-cgm`
+for the converter alone. Run `cargo test --workspace --all-targets` for the
+network, clock and process tests.
 
 #### macOS
 
@@ -36,17 +45,17 @@ Install the Xcode command line tools, Rust and Homebrew, then run
 #### Windows
 
 Use the MSYS2 UCRT64 shell with the UCRT64 builds of GCC, FreeGLUT, GLEW
-and Rust. Install the matching `rust-src` package for RustRover code insight.
+and Rust. Keep the UCRT64 tools and DLLs on PATH. Install the matching `rust-src` package for RustRover code insight.
 
 ```bash
 pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,freeglut,glew,rust,rust-src}
-make run
+cargo run
 ```
 
 #### Linux
 
-Install the development packages for GLUT, GLU and GLEW in addition to
-the build tools, then run `make`.
+Install the development packages for FreeGLUT, GLU and GLEW in addition to
+the build tools, then run `cargo run`.
 
 ## Network Game
 
