@@ -26,6 +26,7 @@ extern float sgIdleProgress;
 extern bool sgIdleWorking;
 
 void startIdle(int steps, funcIdle idle);
+void doIdle();
 void stopIdle(void);
 
 #endif

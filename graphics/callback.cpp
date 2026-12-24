@@ -23,19 +23,14 @@
 #include "graphics/camera.hpp"
 
 #include "hw/keyboard.hpp"
+#include "idle.hpp"
 
 #include GLUT_H
 
 #include <stdio.h>
 #include <math.h>
 
-#define FRAMES_PER_SECOND 60
-#define TIME_STEP (1000 / FRAMES_PER_SECOND)
-
 #define FOV 60.0f
-
-#define DEBUG_PREDISPLAY 0
-#define NO_FRAME_LIMIT 0
 
 Viewport sgWindowViewport;
 
@@ -45,7 +40,7 @@ static Process* gProcess;
 
 /*** Scene ***/
 
-static bool gSceneDirty = 1;
+static bool closing = false;
 
 /*** Display ***/
 
@@ -102,30 +97,13 @@ void setDefaultValues()
 	glEnable(GL_COLOR_MATERIAL);
 }
 
-static void display()
+extern "C" void cgm_draw_frame()
 {
-#if(DEBUG_PREDISPLAY)
-	static int sumPredisplayTime = 0;
-	static int cntPredisplayTime = 0;
-	float predisplayTime = 0.0f;
-#endif
-
+	if (gTargetWindow.width <= 0 || gTargetWindow.height <= 0)
+		return;
 	Viewport *v = gTargetWindow.viewport;
 	float aspect = (float) gTargetWindow.height / gTargetWindow.width;
-
-	{
-#if(DEBUG_PREDISPLAY)
-		int after;
-		int before = glutGet(GLUT_ELAPSED_TIME);
-#endif
-		gProcess->preDisplay();
-#if(DEBUG_PREDISPLAY)
-		after = glutGet(GLUT_ELAPSED_TIME);
-		sumPredisplayTime += after - before;
-		cntPredisplayTime++;
-		predisplayTime = (float) sumPredisplayTime / glutGet(GLUT_ELAPSED_TIME);
-#endif
-	}
+	gProcess->preDisplay();
 
 	glViewport(0, 0, gTargetWindow.width, gTargetWindow.height);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -165,14 +143,8 @@ static void display()
 	glPopMatrix();
 
 	{
-#if(DEBUG_PREDISPLAY)
-		char text[48];
-		sprintf(text, "FPS: %4.1f PredisplayTime: %4.1f%%", gFPS,
-						predisplayTime * 100.0f);
-#else
 		char text[20];
 		sprintf(text, "FPS: %4.1f", gFPS);
-#endif
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 		glRasterPos2f(0.0f, 0.0f);
 		drawBitmapText(text);
@@ -185,8 +157,6 @@ static void display()
 		glutSwapBuffers();
 	}
 	framerate();
-
-	gSceneDirty = false;
 }
 
 void reshape(int w, int h)
@@ -195,8 +165,17 @@ void reshape(int w, int h)
 	gTargetWindow.height = h;
 }
 
-void startDisplay(void)
+// GLUT requires a display callback. Rust draws after processing events.
+static void noop() {}
+
+void requestClose()
 {
+	closing = true;
+}
+
+void startCallback(Process* process)
+{
+	gProcess = process;
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
 	glOrtho(0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f);
@@ -209,69 +188,59 @@ void startDisplay(void)
 	gTargetWindow.viewport = &sgWindowViewport;
 
 	glutReshapeFunc(reshape);
-	glutDisplayFunc(display);
+	glutDisplayFunc(noop);
 
-	/* for testing optimizations on fast linux machines */
-#if (NO_FRAME_LIMIT)
-	glutIdleFunc(display);
+	reshape(glutGet(GLUT_WINDOW_WIDTH), glutGet(GLUT_WINDOW_HEIGHT));
+#ifdef DARWIN
+	// Apple GLUT otherwise waits for input in glutCheckLoop().
+	glutIdleFunc(noop);
+	glutWMCloseFunc(requestClose);
+#else
+	glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_CONTINUE_EXECUTION);
+	glutCloseFunc(requestClose);
 #endif
 }
 
-/*** Update ***/
-
-int gMillis;
-
-void timer(int startTime)
+extern "C" bool cgm_poll_events()
 {
-	static int simulationTime = 0;
-	int realTime = glutGet(GLUT_ELAPSED_TIME) - startTime;
-
-	if (!gSceneDirty)
-	{
-		gSceneDirty = true;
-		glutPostRedisplay();
-	}
-
-	glutTimerFunc(gMillis, timer, startTime);
-
-	while (simulationTime < realTime)
-	{
-		gProcess->update(TIME_STEP / 1000.0f);
-		simulationTime += TIME_STEP;
-	}
-
-	if (wasFunctionPressed(12))
-	{
-		gFreeze = !gFreeze;
-	}
+	if (closing)
+		return false;
+#ifdef DARWIN
+	glutCheckLoop();
+#else
+	glutMainLoopEvent();
+#endif
+	return !closing;
 }
 
-void startTimer()
+extern "C" bool cgm_idle()
 {
-	setUpdateFrequency(0);
-	timer(glutGet(GLUT_ELAPSED_TIME));
+	if (sgIdleWorking)
+		doIdle();
+	return sgIdleWorking;
 }
+
+extern "C" void cgm_update(float dt)
+{
+	gProcess->update(dt);
+}
+
+static int intervalMillis = 16;
 
 void setUpdateFrequency(int callsPerSecond)
 {
-	if (callsPerSecond > 0)
-	{
-		gMillis = 1000 / callsPerSecond;
-	}
-	else
-	{
-		gMillis = TIME_STEP;
-	}
+	intervalMillis = callsPerSecond > 0 ? 1000 / callsPerSecond : 16;
 }
 
-/*** Callback ***/
-
-void startCallback(Process* process)
+extern "C" int cgm_interval_ms()
 {
-	gProcess = process;
+	return intervalMillis;
+}
 
-	startTimer();
-	startDisplay();
+extern "C" void cgm_check_freeze()
+{
+	if (wasFunctionPressed(12))
+		gFreeze = !gFreeze;
 }
 
 /*** Picking ***/

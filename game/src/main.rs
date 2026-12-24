@@ -1,3 +1,6 @@
+mod game_clock;
+mod game_loop;
+mod window;
 // Link the Rust network exports used by the C++ client.
 use cgmadness as _;
 use std::{
@@ -8,7 +11,7 @@ use std::{
 };
 
 unsafe extern "C" {
-    fn cgm_run(argc: c_int, argv: *mut *mut c_char) -> c_int;
+    fn cgm_init(argc: c_int, argv: *mut *mut c_char) -> bool;
 }
 
 fn main() -> std::io::Result<()> {
@@ -25,9 +28,9 @@ fn main() -> std::io::Result<()> {
         .collect();
     let mut argv: Vec<_> = args.iter_mut().map(|arg| arg.as_mut_ptr().cast()).collect();
     argv.push(ptr::null_mut());
-    let code = unsafe { cgm_run(args.len() as c_int, argv.as_mut_ptr()) };
-    if code != 0 {
-        std::process::exit(code);
+    if !unsafe { cgm_init(args.len() as c_int, argv.as_mut_ptr()) } {
+        return Err(std::io::Error::other("Could not initialize GLUT"));
     }
+    game_loop::run();
     Ok(())
 }

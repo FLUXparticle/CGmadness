@@ -19,7 +19,7 @@
 
 #include "idle.hpp"
 
-#include GLUT_H
+
 
 #include <cstdlib>
 
@@ -30,7 +30,7 @@ static int gIdleStep;
 static int gMaxIdleSteps;
 static funcIdle gIdle;
 
-static void doIdle(void)
+void doIdle(void)
 {
 	gIdle(gIdleStep);
 
@@ -52,7 +52,6 @@ void startIdle(int steps, funcIdle idle)
 	sgIdleProgress = 0.0f;
 	sgIdleWorking = true;
 
-	glutIdleFunc(doIdle);
 }
 
 void stopIdle(void)
@@ -60,5 +59,4 @@ void stopIdle(void)
 	sgIdleProgress = 1.0f;
 	sgIdleWorking = false;
 
-	glutIdleFunc(NULL);
 }

@@ -47,11 +47,10 @@ void usage()
 	usageFeatures();
 }
 
-extern "C" int cgm_run(int argc, char* argv[])
+extern "C" bool cgm_init(int argc, char* argv[])
 {
 	message();
 	usage();
-
 
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH);
@@ -69,7 +68,7 @@ extern "C" int cgm_run(int argc, char* argv[])
 	if (!glutCreateWindow("CG Madness"))
 	{
 		printf("Could not create window :(\n");
-		return 1;
+		return false;
 	}
 
 	if (!windowed)
@@ -87,13 +86,9 @@ extern "C" int cgm_run(int argc, char* argv[])
 
 	Main::init();
 
-	Singleton<Main> main;
-	Singleton<MainProcess> process;
+	static Singleton<Main> main;
+	static Singleton<MainProcess> process;
 	main->setFirstProcess(process);
-
 	startCallback(main);
-
-	glutMainLoop();
-
-	return 0;
+	return true;
 }

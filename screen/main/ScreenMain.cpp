@@ -32,7 +32,7 @@
 #include "hw/keyboard.hpp"
 #include "process/Main.hpp"
 
-#include GLUT_H
+#include "graphics/callback.hpp"
 
 #include <cstdlib>
 
@@ -86,11 +86,7 @@ void ScreenMain::clickButtonHelp()
 
 void ScreenMain::clickButtonQuit()
 {
-#if FREEGLUT
-	glutLeaveMainLoop();
-#else
-	exit(0);
-#endif
+	requestClose();
 }
 
 void ScreenMain::clickButtonChooseEditor()
