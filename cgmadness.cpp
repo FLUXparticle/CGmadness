@@ -47,12 +47,11 @@ void usage()
 	usageFeatures();
 }
 
-int main(int argc, char* argv[])
+extern "C" int cgm_run(int argc, char* argv[])
 {
 	message();
 	usage();
 
-	assurePath(argv[0]);
 
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGBA | GLUT_DOUBLE | GLUT_DEPTH);

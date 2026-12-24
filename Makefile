@@ -76,7 +76,7 @@ findOpenGL  = $(if $(findstring /callback.o,$(1)),$(LIBS_OPENGL))
 
 FIND_LIBS := findOpenGL
 
-MAINS   :=  $(shell $(PERL) mains.pl)
+MAINS   :=  cgmadness $(shell $(PERL) mains.pl)
 CODE    :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.c' -o -name '*.cpp' \) -print))
 INCLUDE :=  $(subst ./,,$(shell find . -path ./target -prune -o \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' \) -print))
 SRC     :=  $(CODE) $(INCLUDE)
@@ -87,6 +87,7 @@ DOC     :=  license.txt credits.txt
 DOC_DEV :=  $(DOC) compile.txt
 
 EXEC    :=  $(MAINS:%=%$(EXECSUFFIX))
+LEGACY := build/libcgm_legacy.a
 DEP     :=  $(CODE:%=$(DEPS)/%.d) $(MAINS:%=$(DEPS)/%.o.d)
 CLEAN   :=  $(BUILD) $(EXEC)
 
@@ -94,16 +95,19 @@ CLEAN   :=  $(BUILD) $(EXEC)
 .PHONY: all
 all: $(EXEC)
 
-# Only the game uses Rust. Keep the static archive after the C++ objects.
-$(PROJECT)$(EXECSUFFIX): $(RUST_LIB)
-$(PROJECT)$(EXECSUFFIX): EXTRA_LIBS = $(RUST_SYSTEM_LIBS)
+# Cargo calls only this target. Recreate the archive so removed objects disappear.
+$(LEGACY): Makefile modules.pl
+	@echo "  AR $@"
+	@$(AR) crs $@.tmp $(filter %.o,$^)
+	@mv $@.tmp $@
 
-$(RUST_LIB): $(RUST_SRC)
-	@cargo build --lib --locked --target-dir target
+.PHONY: $(PROJECT)$(EXECSUFFIX) run
+$(PROJECT)$(EXECSUFFIX):
+	cargo build --locked --bin cgmadness
+	cp target/debug/cgmadness$(EXECSUFFIX) $@
 
-.PHONY: run
-run: $(PROJECT)$(EXECSUFFIX)
-	@./$(PROJECT)$(EXECSUFFIX) --windowed
+run:
+	cargo run --locked -- --windowed
 
 .PHONY: release
 release: src tar mingw-zip

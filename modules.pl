@@ -144,7 +144,8 @@ push @modules, @templates;
 $target =~ s/\.[^.]*$//;
 
 print ".deps/$target.o.d: @source\n";
-print "$target\$(EXECSUFFIX): @modules\n";
+my $output = $target eq 'cgmadness' ? '$(LEGACY)' : "$target\$(EXECSUFFIX)";
+print "$output: @modules\n";
 
 for $src (@source) {
 	print "$src:\n";
