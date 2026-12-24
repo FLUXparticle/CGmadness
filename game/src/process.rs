@@ -46,3 +46,62 @@ impl Process for CppProcess {
         unsafe { cgm_process_draw_hud(self.0.as_ptr(), width, height) }
     }
 }
+
+use crate::process_stack::{StackAction, StackEntry};
+use std::{cell::RefCell, collections::VecDeque, ptr};
+
+unsafe extern "C" {
+    fn cgm_process_start(p: *mut RawProcess, previous: *mut RawProcess, pushed: bool);
+    fn cgm_process_stop(p: *mut RawProcess);
+    fn cgm_process_suspend(p: *mut RawProcess);
+    fn cgm_process_resume(p: *mut RawProcess);
+}
+
+// Only the GLUT thread may submit transitions. Release the queue borrow before
+// entering C++ again, since another transition can be requested synchronously.
+thread_local! {
+    static TASKS: RefCell<VecDeque<StackAction<CppProcess>>> = const { RefCell::new(VecDeque::new()) };
+}
+
+impl StackEntry for CppProcess {
+    fn start(&mut self, previous: Option<&Self>, pushed: bool) {
+        let previous = previous.map_or(ptr::null_mut(), |p| p.0.as_ptr());
+        unsafe { cgm_process_start(self.0.as_ptr(), previous, pushed) }
+    }
+    fn stop(&mut self) {
+        unsafe { cgm_process_stop(self.0.as_ptr()) }
+    }
+    fn suspend(&mut self) {
+        unsafe { cgm_process_suspend(self.0.as_ptr()) }
+    }
+    fn resume(&mut self) {
+        unsafe { cgm_process_resume(self.0.as_ptr()) }
+    }
+    fn next_action() -> Option<StackAction<Self>> {
+        TASKS.with_borrow_mut(VecDeque::pop_front)
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn cgm_push_state(p: *mut RawProcess) {
+    if let Some(process) = unsafe { CppProcess::from_raw(p) } {
+        TASKS.with_borrow_mut(|tasks| tasks.push_back(StackAction::Push(process)));
+    }
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn cgm_set_state(p: *mut RawProcess, flush: bool) {
+    if let Some(process) = unsafe { CppProcess::from_raw(p) } {
+        let action = if flush {
+            StackAction::Flush(process)
+        } else {
+            StackAction::Set(process)
+        };
+        TASKS.with_borrow_mut(|tasks| tasks.push_back(action));
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn cgm_pop_state() {
+    TASKS.with_borrow_mut(|tasks| tasks.push_back(StackAction::Pop));
+}

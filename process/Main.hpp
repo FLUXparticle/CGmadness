@@ -20,9 +20,9 @@
 #ifndef Main_hpp
 #define Main_hpp
 
-#include "process/Dispenser.hpp"
+#include "process/Process.hpp"
 
-class Main : public Dispenser
+class Main
 {
 public:
 	static void init();
@@ -30,13 +30,6 @@ public:
 	static void setState(Process* process, bool flush);
 	static void pushState(Process* process);
 	static void popState();
-
-public:
-	Main();
-	virtual ~Main();
-
-	void setFirstProcess(Process* first);
-
 };
 
 #endif

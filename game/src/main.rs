@@ -1,4 +1,5 @@
 mod process;
+mod process_stack;
 use process::{CppProcess, RawProcess};
 mod game_clock;
 mod game_loop;
@@ -30,9 +31,9 @@ fn main() -> std::io::Result<()> {
         .collect();
     let mut argv: Vec<_> = args.iter_mut().map(|arg| arg.as_mut_ptr().cast()).collect();
     argv.push(ptr::null_mut());
-    let mut game =
-        unsafe { CppProcess::from_raw(cgm_init(args.len() as c_int, argv.as_mut_ptr())) }
-            .ok_or_else(|| std::io::Error::other("Could not initialize GLUT"))?;
+    let first = unsafe { CppProcess::from_raw(cgm_init(args.len() as c_int, argv.as_mut_ptr())) }
+        .ok_or_else(|| std::io::Error::other("Could not initialize GLUT"))?;
+    let mut game = process_stack::ProcessStack::new(first);
     game_loop::run(&mut game);
     Ok(())
 }

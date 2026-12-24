@@ -40,38 +40,22 @@ void Main::init()
 	PlayersBall::init();
 }
 
-Main::Main()
-{
-  // empty
-}
-
-Main::~Main()
-{
-  // empty
-}
-
-void Main::setFirstProcess(Process* first)
-{
-	changeProcess(first, FLUSH);
-}
+// Implemented in Rust. Callbacks enqueue requests even during Process::start.
+extern "C" void cgm_set_state(Process*, bool);
+extern "C" void cgm_push_state(Process*);
+extern "C" void cgm_pop_state();
 
 void Main::setState(Process* process, bool flush)
 {
-	Singleton<Main> gDispenser;
-
-	gDispenser->setProcess(process, flush);
+	cgm_set_state(process, flush);
 }
 
 void Main::pushState(Process* process)
 {
-	Singleton<Main> gDispenser;
-
-	gDispenser->pushProcess(process);
+	cgm_push_state(process);
 }
 
 void Main::popState()
 {
-	Singleton<Main> gDispenser;
-
-	gDispenser->popProcess();
+	cgm_pop_state();
 }

@@ -86,9 +86,7 @@ extern "C" Process* cgm_init(int argc, char* argv[])
 
 	Main::init();
 
-	static Singleton<Main> main;
 	static Singleton<MainProcess> process;
-	main->setFirstProcess(process);
 	startDisplay();
-	return main;
+	return process;
 }

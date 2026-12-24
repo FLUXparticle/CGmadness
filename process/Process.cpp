@@ -80,3 +80,23 @@ extern "C" void cgm_process_draw_hud(Process* p, float width, float height)
 {
 	p->drawHUD(width, height);
 }
+
+extern "C" void cgm_process_start(Process* p, Process* previous, bool push)
+{
+	p->start(previous, push);
+}
+
+extern "C" void cgm_process_stop(Process* p)
+{
+	p->stop();
+}
+
+extern "C" void cgm_process_suspend(Process* p)
+{
+	p->suspend();
+}
+
+extern "C" void cgm_process_resume(Process* p)
+{
+	p->resume();
+}
