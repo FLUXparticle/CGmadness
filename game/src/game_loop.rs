@@ -4,11 +4,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-unsafe extern "C" {
-    fn cgm_update(dt: f32);
-}
+use crate::process::Process;
 
-pub fn run() {
+pub fn run(game: &mut impl Process) {
     let start = Instant::now();
     let mut next_frame = start;
     let mut clock = GameClock::default();
@@ -17,9 +15,9 @@ pub fn run() {
         if now >= next_frame {
             next_frame = now + window::interval();
             while let Some(dt) = clock.next_step(now - start) {
-                unsafe { cgm_update(dt) };
+                game.update(dt);
             }
-            window::draw();
+            window::draw(game);
         }
 
         // Keep the editor's lightmap job moving between frames.

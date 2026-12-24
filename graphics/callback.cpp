@@ -36,7 +36,6 @@ Viewport sgWindowViewport;
 
 static RenderTarget gTargetWindow;
 
-static Process* gProcess;
 
 /*** Scene ***/
 
@@ -97,14 +96,16 @@ void setDefaultValues()
 	glEnable(GL_COLOR_MATERIAL);
 }
 
-extern "C" void cgm_draw_frame()
+extern "C" float cgm_aspect()
 {
 	if (gTargetWindow.width <= 0 || gTargetWindow.height <= 0)
-		return;
-	Viewport *v = gTargetWindow.viewport;
-	float aspect = (float) gTargetWindow.height / gTargetWindow.width;
-	gProcess->preDisplay();
+		return 0.0f;
+	return (float) gTargetWindow.height / gTargetWindow.width;
+}
 
+extern "C" void cgm_begin_scene(float aspect)
+{
+	Viewport *v = gTargetWindow.viewport;
 	glViewport(0, 0, gTargetWindow.width, gTargetWindow.height);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -116,11 +117,11 @@ extern "C" void cgm_draw_frame()
 		glMatrixMode(GL_MODELVIEW);
 		glLoadIdentity();
 		setCamera();
-
-		gProcess->draw();
 	}
+}
 
-	/* draw framerate */
+extern "C" void cgm_begin_hud(float aspect)
+{
 	glMatrixMode(GL_PROJECTION);
 	glLoadMatrixf(&gProjectionText[0][0]);
 
@@ -131,15 +132,13 @@ extern "C" void cgm_draw_frame()
 
 	glMatrixMode(GL_PROJECTION);
 	glPushMatrix();
-	{
-		glScalef(aspect, 1.0f, 1.0f);
+	glScalef(aspect, 1.0f, 1.0f);
+	glMatrixMode(GL_MODELVIEW);
+}
 
-		glMatrixMode(GL_MODELVIEW);
-		{
-			gProcess->drawHUD(1.0f / aspect, 1.0f);
-		}
-		glMatrixMode(GL_PROJECTION);
-	}
+extern "C" void cgm_end_frame()
+{
+	glMatrixMode(GL_PROJECTION);
 	glPopMatrix();
 
 	{
@@ -173,9 +172,8 @@ void requestClose()
 	closing = true;
 }
 
-void startCallback(Process* process)
+void startDisplay()
 {
-	gProcess = process;
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
 	glOrtho(0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f);
@@ -218,11 +216,6 @@ extern "C" bool cgm_idle()
 	if (sgIdleWorking)
 		doIdle();
 	return sgIdleWorking;
-}
-
-extern "C" void cgm_update(float dt)
-{
-	gProcess->update(dt);
 }
 
 static int intervalMillis = 16;

@@ -1,3 +1,5 @@
+mod process;
+use process::{CppProcess, RawProcess};
 mod game_clock;
 mod game_loop;
 mod window;
@@ -11,7 +13,7 @@ use std::{
 };
 
 unsafe extern "C" {
-    fn cgm_init(argc: c_int, argv: *mut *mut c_char) -> bool;
+    fn cgm_init(argc: c_int, argv: *mut *mut c_char) -> *mut RawProcess;
 }
 
 fn main() -> std::io::Result<()> {
@@ -28,9 +30,9 @@ fn main() -> std::io::Result<()> {
         .collect();
     let mut argv: Vec<_> = args.iter_mut().map(|arg| arg.as_mut_ptr().cast()).collect();
     argv.push(ptr::null_mut());
-    if !unsafe { cgm_init(args.len() as c_int, argv.as_mut_ptr()) } {
-        return Err(std::io::Error::other("Could not initialize GLUT"));
-    }
-    game_loop::run();
+    let mut game =
+        unsafe { CppProcess::from_raw(cgm_init(args.len() as c_int, argv.as_mut_ptr())) }
+            .ok_or_else(|| std::io::Error::other("Could not initialize GLUT"))?;
+    game_loop::run(&mut game);
     Ok(())
 }

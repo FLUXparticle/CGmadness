@@ -47,7 +47,7 @@ void usage()
 	usageFeatures();
 }
 
-extern "C" bool cgm_init(int argc, char* argv[])
+extern "C" Process* cgm_init(int argc, char* argv[])
 {
 	message();
 	usage();
@@ -68,7 +68,7 @@ extern "C" bool cgm_init(int argc, char* argv[])
 	if (!glutCreateWindow("CG Madness"))
 	{
 		printf("Could not create window :(\n");
-		return false;
+		return NULL;
 	}
 
 	if (!windowed)
@@ -89,6 +89,6 @@ extern "C" bool cgm_init(int argc, char* argv[])
 	static Singleton<Main> main;
 	static Singleton<MainProcess> process;
 	main->setFirstProcess(process);
-	startCallback(main);
-	return true;
+	startDisplay();
+	return main;
 }

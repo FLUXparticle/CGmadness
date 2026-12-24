@@ -48,7 +48,7 @@ void centerMouse(int *x, int *y);
 void setDefaultValues();
 
 void requestClose();
-void startCallback(Process* process);
+void startDisplay();
 
 void setUpdateFrequency(int callsPerSecond);
 

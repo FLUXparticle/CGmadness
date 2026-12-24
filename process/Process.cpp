@@ -60,3 +60,23 @@ void Process::drawHUD(float width, float height)
 {
   // empty
 }
+
+extern "C" void cgm_process_update(Process* p, float dt)
+{
+	p->update(dt);
+}
+
+extern "C" void cgm_process_pre_display(Process* p)
+{
+	p->preDisplay();
+}
+
+extern "C" void cgm_process_draw(const Process* p)
+{
+	p->draw();
+}
+
+extern "C" void cgm_process_draw_hud(Process* p, float width, float height)
+{
+	p->drawHUD(width, height);
+}
